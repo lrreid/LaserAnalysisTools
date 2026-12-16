@@ -9,7 +9,7 @@ from os import listdir
 import matplotlib.pyplot as plt
 
 from LaserAnalysisTools.core.statistics import w_std
-from LaserAnalysisTools.core.plot_limits import plt_limits_absolute
+from LaserAnalysisTools.plt_tools.plot_limits import plt_limits_absolute
 from LaserAnalysisTools.utils.find_skiprows import find_skiprows
 
 def analyse_pointing_data_1D(pointing_data, centre_data: bool = True):

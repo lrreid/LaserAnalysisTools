@@ -13,7 +13,7 @@ import matplotlib.pyplot as plt
 from LaserAnalysisTools.core.rounding import find_nearest
 from LaserAnalysisTools.core.statistics import w_std
 from LaserAnalysisTools.utils.background_removal import remove_spectrometer_background
-from LaserAnalysisTools.core.plot_limits import plt_limits_log, plt_limits
+from LaserAnalysisTools.plt_tools.plot_limits import plt_limits_log, plt_limits
 
 def select_wavelength_range(wavelength_data, intensity_data, wavelength_min, wavelength_max):
     # Need to add some error handling. What if selected range is outwith the data in the file?

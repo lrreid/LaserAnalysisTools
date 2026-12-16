@@ -8,9 +8,6 @@ def find_skiprows(full_path):
     This allows the value of skiprows in text reading code to be 
     found automatically.
 
-
-    WARNING: This function fails if the first number is a negative. The "-" sign doesn't convert to a float. 
-
     Parameters
     ----------
     full_path : STR
@@ -29,7 +26,7 @@ def find_skiprows(full_path):
     i    = 0
     while test == False:
         try:
-            float(rows[i][0]) # Check if first character can be converted to float
+            float(rows[i][0:2]) # Check if first two characters can be converted to float
             test = True
         except:
             i = i+1
