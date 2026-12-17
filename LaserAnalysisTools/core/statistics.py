@@ -1,9 +1,5 @@
 '''
 Statistical calculations
-
-TO DO:
-    - Create 1D version of D4S centroid calculation.
-
 '''
 
 
@@ -66,3 +62,37 @@ def D4S_centroid(image, rtn_int: bool = False):
         return int(np.round(xc,0)), int(np.round(yc,0))
     else:
         return xc, yc
+
+
+def D4S_centroid_1D(data, rtn_int: bool = False):
+    """
+    Find the centroid of a 1D array according to a D4-sigma method.
+
+    Parameters
+    ----------
+    data : array_like
+        One-dimensional array of intensity or weight values.
+    rtn_int : bool, optional
+        Round the centroid to the nearest index and return an integer,
+        by default False.
+
+    Returns
+    -------
+    centroid : float or int
+        Weighted centroid position in array-index coordinates.
+    """
+    data = np.asarray(data)
+
+    if data.ndim != 1:
+        raise ValueError("data must be a one-dimensional array")
+
+    total = np.sum(data)
+    if total == 0:
+        raise ValueError("centroid is undefined when the data sum is zero")
+
+    indices = np.arange(data.size, dtype=float)
+    centroid = np.dot(data, indices) / total
+
+    if rtn_int is True:
+        return int(np.round(centroid, 0))
+    return centroid

@@ -1,7 +1,5 @@
 """
 Functions to analyse laser spectrum data
-
-None of these have been tested.
 """
 
 import sys
@@ -16,8 +14,30 @@ from LaserAnalysisTools.utils.background_removal import remove_spectrometer_back
 from LaserAnalysisTools.plt_tools.plot_limits import plt_limits_log, plt_limits
 
 def select_wavelength_range(wavelength_data, intensity_data, wavelength_min, wavelength_max):
-    # Need to add some error handling. What if selected range is outwith the data in the file?
-       
+    """
+    Select a wavelength and intensity range between two wavelength limits.
+
+    Parameters
+    ----------
+    wavelength_data : array_like
+        Wavelength values in ascending order.
+    intensity_data : array_like
+        Intensity values corresponding to ``wavelength_data``.
+    wavelength_min : float
+        Minimum wavelength to select.
+    wavelength_max : float
+        Maximum wavelength to select.
+
+    Returns
+    -------
+    wavelength_select : numpy.ndarray
+        Wavelength values in the selected range.
+    intensity_select : numpy.ndarray
+        Intensity values in the selected range.
+    indices : list
+        Indices corresponding to the nearest minimum and maximum wavelengths.
+    """
+
     index_min, lw_min = find_nearest(wavelength_data, wavelength_min)
     index_max, lw_max = find_nearest(wavelength_data, wavelength_max)
     
@@ -34,7 +54,28 @@ def select_wavelength_range(wavelength_data, intensity_data, wavelength_min, wav
 
 
 def central_wavelength_thres(int_threshold, wavelength_data, intenisty_data):
-    
+    """
+    Calculate the threshold-derived central wavelength and bandwidth limits.
+
+    Parameters
+    ----------
+    int_threshold : float
+        Fraction of peak intensity used to define the blue and red boundaries.
+    wavelength_data : array_like
+        Wavelength values corresponding to the intensity data.
+    intenisty_data : array_like
+        Intensity values. This parameter name is retained for compatibility.
+
+    Returns
+    -------
+    central_wavelength : float
+        Midpoint wavelength between the threshold boundaries.
+    wavelength_blue : float
+        Wavelength on the blue side of the centroid where the threshold is reached.
+    wavelength_red : float
+        Wavelength on the red side of the centroid where the threshold is reached.
+    """
+
     index_peak = np.where(intenisty_data == np.max(intenisty_data))[0][0]
     
     blue_max = intenisty_data[0:index_peak]
@@ -49,6 +90,29 @@ def central_wavelength_thres(int_threshold, wavelength_data, intenisty_data):
 
 
 def analyse_spectrum(wavelength_data, intensity_data, int_threshold = 1/np.exp(1)**2):
+    """
+    Calculate statistical and intensity-threshold spectrum properties.
+
+    Parameters
+    ----------
+    wavelength_data : array_like
+        Wavelength values in nanometres.
+    intensity_data : array_like
+        Intensity values corresponding to ``wavelength_data``.
+    int_threshold : float, optional
+        Fraction of peak intensity used to define bandwidth boundaries.
+        The default, ``1/e**2``, identifies the 1/e squared boundaries.
+
+    Returns
+    -------
+    statistics : list
+        The weighted mean wavelength and four-times weighted RMS spread.
+    threshold_analysis : list
+        The threshold central wavelength, threshold bandwidth, and blue and red
+        threshold boundary wavelengths.
+    wavelength_peak : float
+        Wavelength at maximum intensity.
+    """
 
     mean_wavelength, RMS_Spread = w_std( wavelength_data, intensity_data )
     stat_bandwidth              = 4*RMS_Spread
@@ -67,12 +131,45 @@ def analyse_spectrum(wavelength_data, intensity_data, int_threshold = 1/np.exp(1
     return [mean_wavelength, stat_bandwidth], [central_wavelength_e2, theshold_bandwidth, e2_blue, e2_red], wavelength_peak
 
 def do_spectrum_analysis(wavelength, intensity, remove_background: bool = False, bg_limits = [925, 950], select_data: bool = False, select_limits = [650, 950], int_threshold = 1/np.exp(1)**2):
+    """
+    Do analysis on laser spectrum data with outputs ready for plotting and saving to file.
+
+    Parameters
+    ----------
+    wavelength : array_like
+        Wavelength values in nanometres.
+    intensity : array_like
+        Intensity values corresponding to ``wavelength``.
+    remove_background : bool, optional
+        Whether to estimate and subtract the spectrometer background.
+    bg_limits : array_like, optional
+        Wavelength limits used to estimate the background.
+    select_data : bool, optional
+        Whether to restrict the analysis to ``select_limits``.
+    select_limits : array_like, optional
+        Minimum and maximum wavelengths to include in the analysis.
+    int_threshold : float, optional
+        Fraction of peak intensity used to calculate threshold boundaries.
+
+    Returns
+    -------
+    data : list
+        Selected wavelength and intensity arrays.
+    statistics : list
+        Weighted mean wavelength and four-times weighted RMS bandwidth.
+    threshold_analysis : list
+        Threshold central wavelength, bandwidth, and blue and red boundaries.
+    wavelength_peak : float
+        Wavelength at maximum intensity.
+    """
 
     if remove_background is True:
         _, intensity = remove_spectrometer_background(wavelength, intensity, bg_limits[0], bg_limits[1])
 
     if select_data is True:
         wavelen_select, intensity_select, _ = select_wavelength_range(wavelength, intensity, select_limits[0], select_limits[1])
+    else:
+        wavelen_select, intensity_select = wavelength, intensity
 
     [mean_wavelength, stat_bandwidth], [central_wavelength_e2, theshold_bandwidth, e2_blue, e2_red], wavelength_peak = analyse_spectrum(wavelength_data = wavelen_select, intensity_data = intensity_select, int_threshold = int_threshold)
 
@@ -80,6 +177,39 @@ def do_spectrum_analysis(wavelength, intensity, remove_background: bool = False,
 
 
 def plot_spectrum(txt_dir: str, remove_background: bool = False, bg_limits = [925, 950], select_data: bool = False, select_limits = [650, 950], int_threshold = 1/np.exp(1)**2, Loop_files: bool = False, file_no=0, Save_Plots: bool = True, DPI = 150, fsize = 12):
+    """
+    Analyse and plot one or more laser spectrum text files.
+
+    Parameters
+    ----------
+    txt_dir : str
+        Directory containing two-column ``.txt`` spectrum files.
+    remove_background : bool, optional
+        Whether to subtract the spectrometer background.
+    bg_limits : array_like, optional
+        Wavelength limits used to estimate the background.
+    select_data : bool, optional
+        Whether to restrict plotting and analysis to ``select_limits``.
+    select_limits : array_like, optional
+        Minimum and maximum wavelengths to include.
+    int_threshold : float, optional
+        Fraction of peak intensity used to calculate threshold boundaries.
+    Loop_files : bool, optional
+        Whether to process every ``.txt`` file in ``txt_dir``.
+    file_no : int, optional
+        Index of the file to analyse when ``Loop_files`` is False.
+    Save_Plots : bool, optional
+        Save plots and analysis summaries instead of displaying plots.
+    DPI : int, optional
+        Resolution used for saved plot images.
+    fsize : int, optional
+        Base font size for plot labels and titles.
+
+    Returns
+    -------
+    None
+        This function produces plot images and optional text summaries.
+    """
 
     if Save_Plots is True:
         from matplotlib import use
@@ -103,16 +233,25 @@ def plot_spectrum(txt_dir: str, remove_background: bool = False, bg_limits = [92
 
         _, Int_max = plt_limits_log(data_select[1])      # Find max intenisty for plot limit
         Int_min = 0
-        plt_min, plt_max = plt_limits(data_select[0], 10)
+        plt_min, plt_max = plt_limits(data_select[0], 1) # Find wavelength limits for plot
 
-        fig, ax = plt.subplots()
+        if np.round(int_threshold,3) == 0.135:
+            int_threshold_text = "1/e$^{2}$"
+        elif np.round(int_threshold,3) == 0.368:
+            int_threshold_text = "1/e"
+        elif np.round(int_threshold,3) == 0.5:
+            int_threshold_text = "FWHM"
+        else:
+            int_threshold_text = "%0.3f" % (np.round(int_threshold,3))  
+
+        _, ax = plt.subplots(dpi=DPI)
         plt.plot([bandwidth[2], bandwidth[2]], [0, Int_max], '--', linewidth = 2, color="seagreen")
         plt.plot([bandwidth[3], bandwidth[3]], [0, Int_max], '--', linewidth = 2, color="seagreen")
-        plt.plot([bandwidth[0], bandwidth[0]],   [0, Int_max], '-', linewidth = 2, color="seagreen", label="centre of 1/e$^{2}$\nboundaries:\n%0.2f nm" % (np.round(bandwidth[0],2)))
+        plt.plot([bandwidth[0], bandwidth[0]],   [0, Int_max], '-', linewidth = 2, color="seagreen", label="Centre of %s\nboundaries:\n%0.2f nm" % (int_threshold_text, np.round(bandwidth[0],2)))
         plt.plot([wavelength_peak, wavelength_peak], [0, Int_max], '-', linewidth = 2, color="dodgerblue", label="$\\lambda$ at peak intensity:\n%0.2f nm" % (np.round(wavelength_peak,2)))
         plt.plot([stat[0], stat[0]], [0, Int_max], '-', linewidth = 2, color="magenta", label="weighted average:\n%0.2f nm" % (np.round(stat[0],2)))
         plt.plot(data_select[0], data_select[1], color='firebrick')
-        plt.text((0.86*(plt_max-plt_min))+plt_min, (0.62*(Int_max-Int_min))+Int_min, "Width to 1/e$^{2}$\n%0.2f nm" % (bandwidth[1]) ,  color='seagreen', fontweight='normal', fontsize=12, horizontalalignment ="center" )
+        plt.text((0.90*(plt_max-plt_min))+plt_min, (0.50*(Int_max-Int_min))+Int_min, "Width to %s\nof I$_{\\text{peak}}$\n%0.2f nm" % (int_threshold_text, bandwidth[1]) ,  color='seagreen', fontweight='normal', fontsize=fsize-2, horizontalalignment='center')
         ax.set_title('%s' % (text_files[i]), fontsize=fsize)
         
         plt.axis([plt_min, plt_max, Int_min, Int_max])         # set axes [xmin, xmax, ymin, ymax]
@@ -120,11 +259,11 @@ def plot_spectrum(txt_dir: str, remove_background: bool = False, bg_limits = [92
         ax.set_ylabel('Intensity (a.u.)', fontsize=fsize)
         ax.ticklabel_format(axis='y',style='sci',scilimits=(0,0)) # put yticks in scientific notation
         plt.grid(True)
-        plt.legend(loc='upper left', prop={'size': 9})
+        plt.legend(loc='best', prop={'size': fsize-4})
         plt.tight_layout()
         
         if Save_Plots is True:
-            plt.savefig(("%s\\%s_Analysed.png" % (txt_dir, text_files[i]) ), dpi=DPI, format="png")
+            plt.savefig(("%s\\%s_Analysed_LAT.png" % (txt_dir, text_files[i]) ), dpi=DPI, format="png")
             plt.close()
 
             # Save text file with summary of analysis
